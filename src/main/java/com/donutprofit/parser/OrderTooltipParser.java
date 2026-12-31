@@ -27,21 +27,21 @@ import java.util.regex.Pattern;
  */
 public final class OrderTooltipParser {
     private static final Pattern PRICE_EACH_PATTERN = Pattern.compile(
-            "(?:price|pay|payout|paying|reward|each|per\s+item|unit)[^$\d]{0,18}\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?\s*[kmbKMB]?)",
+            "(?:price|pay|payout|paying|reward|each|per\\s+item|unit)[^$\\d]{0,18}\\$?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbKMB]?)",
             Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern CURRENCY_PATTERN = Pattern.compile(
-            "\$\s*([0-9][0-9,]*(?:\.[0-9]+)?\s*[kmbKMB]?)"
+            "\\$\\s*([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbKMB]?)"
     );
 
     private static final Pattern PROGRESS_AMOUNT_PATTERN = Pattern.compile(
-            "(?:amount|qty|quantity|delivered|filled|progress)\s*[:\-]?\s*([0-9][0-9,]*)\s*/\s*([0-9][0-9,]*)",
+            "(?:amount|qty|quantity|delivered|filled|progress)\\s*[:\\-]?\\s*([0-9][0-9,]*)\\s*/\\s*([0-9][0-9,]*)",
             Pattern.CASE_INSENSITIVE
     );
 
     private static final Pattern REMAINING_AMOUNT_PATTERN = Pattern.compile(
-            "(?:remaining|needed|need|buying|requesting|wanted|amount|quantity|qty|left)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]+)?\s*[kmbKMB]?)\s*x?",
+            "(?:remaining|needed|need|buying|requesting|wanted|amount|quantity|qty|left)\\s*[:\\-]?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbKMB]?)\\s*x?",
             Pattern.CASE_INSENSITIVE
     );
 
