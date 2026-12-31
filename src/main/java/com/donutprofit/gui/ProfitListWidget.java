@@ -23,8 +23,8 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
 
     public void setEntries(List<ProfitEntry> entries) {
         this.clearEntries();
-        for (ProfitEntry entry : entries) {
-            this.addEntry(new Row(entry, leftX));
+        for (int i = 0; i < entries.size(); i++) {
+            this.addEntry(new Row(entries.get(i), i));
         }
         this.setScrollY(0);
     }
@@ -48,41 +48,47 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
         return this.leftX + this.width - 6;
     }
 
+    private static void drawRectBorder(DrawContext context, int x, int y, int width, int height, int color) {
+        context.fill(x, y, x + width, y + 1, color);
+        context.fill(x, y + height - 1, x + width, y + height, color);
+        context.fill(x, y, x + 1, y + height, color);
+        context.fill(x + width - 1, y, x + width, y + height, color);
+    }
+
     public final class Row extends AlwaysSelectedEntryListWidget.Entry<Row> {
         final ProfitEntry entry;
-        final int baseLeft;
+        final int rowIndex;
 
-        Row(ProfitEntry entry, int baseLeft) {
+        Row(ProfitEntry entry, int rowIndex) {
             this.entry = entry;
-            this.baseLeft = baseLeft;
+            this.rowIndex = rowIndex;
         }
 
         @Override
         public void render(
                 DrawContext context,
-                int index,
-                int y,
-                int x,
-                int entryWidth,
-                int entryHeight,
                 int mouseX,
                 int mouseY,
                 boolean hovered,
-                float tickDelta
+                float deltaTicks
         ) {
             TextRenderer tr = client.textRenderer;
-            int bg = hovered ? 0xDD362717 : (index % 2 == 0 ? 0xCC1C1611 : 0xCC17120D);
+            int baseLeft = this.getContentX();
+            int y = this.getContentY();
+            int entryWidth = this.getContentWidth();
+            int entryHeight = this.getContentHeight();
+
+            int bg = hovered ? 0xDD362717 : (rowIndex % 2 == 0 ? 0xCC1C1611 : 0xCC17120D);
             context.fill(baseLeft, y, baseLeft + entryWidth, y + entryHeight - 2, bg);
             if (hovered) {
-                context.drawBorder(baseLeft, y, entryWidth, entryHeight - 2, 0xFFFACC15);
-                context.drawBorder(baseLeft + 1, y + 1, entryWidth - 2, entryHeight - 4, 0xFFF97316);
+                drawRectBorder(context, baseLeft, y, entryWidth, entryHeight - 2, 0xFFFACC15);
+                drawRectBorder(context, baseLeft + 1, y + 1, entryWidth - 2, entryHeight - 4, 0xFFF97316);
             } else {
                 context.fill(baseLeft, y + entryHeight - 3, baseLeft + entryWidth, y + entryHeight - 2, 0x88F97316);
             }
 
             int textY = y + 8;
 
-            // 1. Output item icon + name + craft count
             context.drawItem(entry.outputStack(), baseLeft + 6, y + 5);
             String label = entry.outputStack().getName().getString();
             if (entry.outputCount() > 1) {
@@ -93,7 +99,6 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             }
             context.drawTextWithShadow(tr, label, baseLeft + 26, textY, 0xFFF1F5F9);
 
-            // 2. Up to 2 main crafting ingredients next to output item
             int ingX = baseLeft + 166;
             List<IngredientLine> main = entry.mainIngredients();
             for (int i = 0; i < Math.min(2, main.size()); i++) {
@@ -104,11 +109,9 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
                 context.drawTextWithShadow(tr, qtyText, slotX + 20, textY, 0xFFCBD5E1);
             }
 
-            // 3. Total craft cost
             String costText = NumberFormatUtil.formatMoneyCompact(entry.totalCraftCost());
             context.drawTextWithShadow(tr, costText, baseLeft + 356, textY, 0xFFE2E8F0);
 
-            // 4. Valid order payout price (+ amber fallback marker if a <1,000 order was skipped)
             String payoutText = NumberFormatUtil.formatMoneyCompact(entry.validOrderPayout());
             if (entry.usedFallback()) {
                 payoutText += " *";
@@ -121,7 +124,6 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
                     entry.usedFallback() ? 0xFFFCD34D : 0xFF93C5FD
             );
 
-            // 5. Net profit (explicit +/- sign + semantic color)
             double profit = entry.netProfit();
             String profitText = NumberFormatUtil.formatSignedCompact(profit);
             int profitColor = profit > 0 ? 0xFF4ADE80 : (profit < 0 ? 0xFFF87171 : 0xFF94A3B8);
