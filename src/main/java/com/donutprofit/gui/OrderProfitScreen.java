@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
 
 import java.nio.charset.StandardCharsets;
@@ -22,13 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Keybind-opened GUI screen displaying DonutSMP /orders crafting profit calculations.
- *
- * Tabs:
- *   1. Crafting Profit - Alphabetical catalog of craftable items with valid 1,000+ orders
- *   2. Top Profit      - Sorted by highest net profit first (descending)
- */
 public final class OrderProfitScreen extends Screen {
     public enum Tab {
         CRAFTING_PROFIT,
@@ -70,7 +63,6 @@ public final class OrderProfitScreen extends Screen {
         int panelWidth = Math.min(this.width - 28, 668);
         int left = centerX - panelWidth / 2;
 
-        // Tab Row
         craftingTabBtn = ButtonWidget.builder(Text.literal("Crafting Profit"), btn -> {
             activeTab = Tab.CRAFTING_PROFIT;
             updateTabStates();
@@ -90,7 +82,6 @@ public final class OrderProfitScreen extends Screen {
             rebuildList();
         }).dimensions(left + panelWidth - 140, 36, 134, 20).build();
 
-        // Search input
         searchField = new TextFieldWidget(
                 this.textRenderer,
                 left + 6,
@@ -111,7 +102,6 @@ public final class OrderProfitScreen extends Screen {
             refreshEntries(true);
         }).dimensions(left + panelWidth - 106, 60, 100, 20).build();
 
-        // Scrollable Profit List
         int listTop = 102;
         int listBottom = this.height - 28;
         listWidget = new ProfitListWidget(
@@ -165,7 +155,6 @@ public final class OrderProfitScreen extends Screen {
         }
 
         if (activeTab == Tab.TOP_PROFIT) {
-            // Highest net profit first, tie-broken by ROI percentage
             filtered.sort(Comparator.comparingDouble(ProfitEntry::netProfit).reversed()
                     .thenComparing(Comparator.comparingDouble(ProfitEntry::roiPercent).reversed()));
         } else {
@@ -186,10 +175,16 @@ public final class OrderProfitScreen extends Screen {
                 .anyMatch(ing -> ing.stack().getName().getString().toLowerCase(Locale.ROOT).contains(query));
     }
 
+    private static void drawRectBorder(DrawContext context, int x, int y, int width, int height, int color) {
+        context.fill(x, y, x + width, y + 1, color);
+        context.fill(x, y + height - 1, x + width, y + height, color);
+        context.fill(x, y, x + 1, y + height, color);
+        context.fill(x + width - 1, y, x + width, y + height, color);
+    }
+
     private void drawDoubleBorder(DrawContext context, int x1, int y1, int x2, int y2) {
-        // Outer yellow outline + inner orange outline
-        context.drawBorder(x1, y1, x2 - x1, y2 - y1, YELLOW_OUTLINE);
-        context.drawBorder(x1 + 1, y1 + 1, (x2 - x1) - 2, (y2 - y1) - 2, ORANGE_OUTLINE);
+        drawRectBorder(context, x1, y1, x2 - x1, y2 - y1, YELLOW_OUTLINE);
+        drawRectBorder(context, x1 + 1, y1 + 1, (x2 - x1) - 2, (y2 - y1) - 2, ORANGE_OUTLINE);
     }
 
     private SkinTextures getOwnerSkinTextures() {
@@ -197,16 +192,15 @@ public final class OrderProfitScreen extends Screen {
             return DefaultSkinHelper.getSkinTextures(UUID.nameUUIDFromBytes(OWNER_USERNAME.getBytes(StandardCharsets.UTF_8)));
         }
         if (cachedOwnerProfile == null) {
-            // Use the active player's profile if matching username; otherwise default until resolved
-            if (this.client.getGameProfile() != null
-                    && OWNER_USERNAME.equalsIgnoreCase(this.client.getGameProfile().getName())) {
-                cachedOwnerProfile = this.client.getGameProfile();
+            GameProfile current = this.client.getGameProfile();
+            if (current != null && OWNER_USERNAME.equalsIgnoreCase(current.name())) {
+                cachedOwnerProfile = current;
             } else {
                 UUID offlineUuid = UUID.nameUUIDFromBytes(OWNER_USERNAME.getBytes(StandardCharsets.UTF_8));
                 cachedOwnerProfile = new GameProfile(offlineUuid, OWNER_USERNAME);
             }
         }
-        return this.client.getSkinProvider().getSkinTextures(cachedOwnerProfile);
+        return this.client.getSkinProvider().supplySkinTextures(cachedOwnerProfile, false).get();
     }
 
     @Override
@@ -222,22 +216,17 @@ public final class OrderProfitScreen extends Screen {
         int top = 6;
         int bottom = this.height - 8;
 
-        // Outer window panel with yellow & orange double outlines
         context.fill(left, top, left + panelWidth, bottom, PANEL_BG);
         drawDoubleBorder(context, left, top, left + panelWidth, bottom);
-
-        // Header divider line in orange/yellow
         context.fill(left + 2, 31, left + panelWidth - 2, 32, ORANGE_OUTLINE);
 
         super.render(context, mouseX, mouseY, delta);
 
-        // BartSnipSnip player head framed in yellow/orange next to the top title
         int headX = left + 8;
         int headY = 11;
         drawDoubleBorder(context, headX - 2, headY - 2, headX + 18, headY + 18);
         PlayerSkinDrawer.draw(context, getOwnerSkinTextures(), headX, headY, 16);
 
-        // Mod title next to BartSnipSnip head
         context.drawTextWithShadow(
                 this.textRenderer,
                 this.title,
@@ -259,17 +248,15 @@ public final class OrderProfitScreen extends Screen {
                 0xFFFDBA74
         );
 
-        // Column headers above list with orange border
         int headerY = 88;
         context.fill(left + 6, headerY - 3, left + panelWidth - 6, headerY + 12, 0xEE140F0A);
-        context.drawBorder(left + 6, headerY - 3, panelWidth - 12, 15, ORANGE_OUTLINE);
+        drawRectBorder(context, left + 6, headerY - 3, panelWidth - 12, 15, ORANGE_OUTLINE);
         context.drawTextWithShadow(this.textRenderer, "Item", left + 14, headerY, 0xFFFDE047);
         context.drawTextWithShadow(this.textRenderer, "Main Ingredients (max 2)", left + 166, headerY, 0xFFFDE047);
         context.drawTextWithShadow(this.textRenderer, "Craft Cost", left + 356, headerY, 0xFFFDE047);
         context.drawTextWithShadow(this.textRenderer, "Order Payout", left + 444, headerY, 0xFFFDE047);
         context.drawTextWithShadow(this.textRenderer, "Net Profit", left + 558, headerY, 0xFFFDE047);
 
-        // Empty state helper
         if (listWidget.isEmpty()) {
             String msg = cache.getCachedItemCount() == 0
                     ? "No cached orders yet. Manually open DonutSMP /orders to capture prices passively."
@@ -283,7 +270,6 @@ public final class OrderProfitScreen extends Screen {
             );
         }
 
-        // Hover tooltip with full recipe & skipped <1,000 order breakdown
         ProfitEntry hovered = listWidget.getHoveredEntry(mouseX, mouseY);
         if (hovered != null) {
             List<Text> tooltip = new ArrayList<>();
@@ -305,7 +291,6 @@ public final class OrderProfitScreen extends Screen {
             context.drawTooltip(this.textRenderer, tooltip, mouseX, mouseY);
         }
 
-        // Bottom passive compliance note
         String footer = "Passive read-only cache (no packets, macros, or background commands) · Press ESC or keybind to close";
         context.drawCenteredTextWithShadow(this.textRenderer, footer, this.width / 2, this.height - 20, 0xFFFDBA74);
     }
