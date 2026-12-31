@@ -11,7 +11,6 @@ import net.minecraft.client.recipebook.ClientRecipeBook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.RecipeManager;
 import net.minecraft.recipe.display.RecipeDisplay;
-import net.minecraft.recipe.display.RecipeDisplayEntry;
 import net.minecraft.recipe.display.ShapedCraftingRecipeDisplay;
 import net.minecraft.recipe.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.recipe.display.SlotDisplay;
@@ -27,15 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Resolves crafting ingredients using Minecraft 1.21.11's built-in client recipe APIs.
- *
- * Note on 1.21.2–1.21.11 networking:
- *   Vanilla no longer sends SynchronizeRecipesS2CPacket with raw RecipeEntry lists.
- *   Instead, ClientWorld exposes RecipeManager (property sets / station recipes) and
- *   ClientRecipeBook exposes unlocked crafting RecipeDisplayEntry objects with SlotDisplays.
- *   We verify RecipeManager availability first, then read crafting grids from ClientRecipeBook.
- */
 public final class RecipeCostResolver {
     private RecipeCostResolver() {}
 
@@ -45,7 +35,6 @@ public final class RecipeCostResolver {
             return List.of();
         }
 
-        // Access built-in client RecipeManager from ClientWorld (1.21.11 API)
         RecipeManager recipeManager = client.world.getRecipeManager();
         if (recipeManager == null) {
             return List.of();
@@ -54,11 +43,10 @@ public final class RecipeCostResolver {
         ClientRecipeBook recipeBook = client.player.getRecipeBook();
         ContextParameterMap context = SlotDisplayContexts.createParameters(client.world);
 
-        // Keep the cheapest valid recipe per output item ID
         Map<Identifier, ProfitEntry> bestByOutput = new LinkedHashMap<>();
 
         for (RecipeResultCollection collection : recipeBook.getOrderedResults()) {
-            for (RecipeDisplayEntry entry : collection.getAllRecipes()) {
+            for (var entry : collection.getAllRecipes()) {
                 RecipeDisplay display = entry.display();
                 List<SlotDisplay> ingredientSlots = extractCraftingSlots(display);
                 if (ingredientSlots.isEmpty()) {
@@ -73,7 +61,6 @@ public final class RecipeCostResolver {
                 Identifier outputId = Registries.ITEM.getId(outputStack.getItem());
                 int outputCount = Math.max(1, outputStack.getCount());
 
-                // Enforce minimum 1,000+ order volume strictly, falling back to next highest valid order
                 Optional<OrderListing> validOrderOpt =
                         cache.getBestValidOrder(outputId, config.minOrderVolume);
                 if (validOrderOpt.isEmpty()) {
@@ -81,7 +68,6 @@ public final class RecipeCostResolver {
                 }
                 OrderListing validOrder = validOrderOpt.get();
 
-                // Resolve ingredient costs from cached item prices
                 Optional<List<IngredientLine>> resolvedOpt =
                         resolveIngredients(ingredientSlots, context, cache);
                 if (resolvedOpt.isEmpty()) {
@@ -93,7 +79,6 @@ public final class RecipeCostResolver {
                         .mapToDouble(IngredientLine::subtotal)
                         .sum();
 
-                // Select up to 2 main crafting ingredients (highest cost contribution, then count)
                 List<IngredientLine> mainTwo = allIngredients.stream()
                         .sorted(Comparator.comparingDouble(IngredientLine::subtotal).reversed()
                                 .thenComparing(Comparator.comparingInt(IngredientLine::count).reversed()))
@@ -154,10 +139,9 @@ public final class RecipeCostResolver {
         for (SlotDisplay slot : slots) {
             List<ItemStack> options = slot.getStacks(context);
             if (options.isEmpty()) {
-                continue; // Empty slot inside a shaped crafting grid
+                continue;
             }
 
-            // Pick the cheapest cached valid option for tag/multi-item ingredient slots
             ItemStack bestOption = null;
             double bestCost = Double.MAX_VALUE;
 
@@ -174,7 +158,6 @@ public final class RecipeCostResolver {
             }
 
             if (bestOption == null) {
-                // Missing cached price for a required ingredient
                 return Optional.empty();
             }
 
