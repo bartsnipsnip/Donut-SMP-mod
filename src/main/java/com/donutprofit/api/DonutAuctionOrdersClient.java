@@ -192,10 +192,6 @@ public final class DonutAuctionOrdersClient {
                 return null;
             }
         }
-        if (itemObj.has("enchantments") && itemObj.get("enchantments").isJsonArray()
-                && !itemObj.getAsJsonArray("enchantments").isEmpty()) {
-            return null;
-        }
         if (!itemObj.has("itemName") || itemObj.get("itemName").isJsonNull()) {
             return null;
         }
@@ -204,9 +200,30 @@ public final class DonutAuctionOrdersClient {
             return null;
         }
 
-        Identifier itemId = Identifier.tryParse("minecraft:" + rawName);
-        if (itemId == null || !Registries.ITEM.containsId(itemId)) {
-            return null;
+        // Allow single-enchantment enchanted_book buy orders (keyed as minecraft:enchanted_book[mending:1])
+        String cacheKey;
+        if (itemObj.has("enchantments") && itemObj.get("enchantments").isJsonArray()
+                && !itemObj.getAsJsonArray("enchantments").isEmpty()) {
+            JsonArray enchants = itemObj.getAsJsonArray("enchantments");
+            if (!"enchanted_book".equals(rawName) || enchants.size() != 1 || !enchants.get(0).isJsonObject()) {
+                return null;
+            }
+            JsonObject ench = enchants.get(0).getAsJsonObject();
+            if (!ench.has("name") || ench.get("name").isJsonNull() || !ench.has("level") || ench.get("level").isJsonNull()) {
+                return null;
+            }
+            String enchName = ench.get("name").getAsString().trim();
+            int enchLevel = ench.get("level").getAsInt();
+            if (enchName.isBlank() || enchLevel <= 0) {
+                return null;
+            }
+            cacheKey = "minecraft:enchanted_book[" + enchName + ":" + enchLevel + "]";
+        } else {
+            Identifier itemId = Identifier.tryParse("minecraft:" + rawName);
+            if (itemId == null || !Registries.ITEM.containsId(itemId)) {
+                return null;
+            }
+            cacheKey = itemId.toString();
         }
 
         int unitsWanted = 0;
@@ -219,7 +236,7 @@ public final class DonutAuctionOrdersClient {
         }
 
         return new OrderListing(
-                itemId.toString(),
+                cacheKey,
                 orderPrice,
                 unitsWanted,
                 unitsWanted,

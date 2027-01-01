@@ -120,7 +120,12 @@ public final class ItemPriceCache {
      * in favor of the next highest valid order.
      */
     public Optional<OrderListing> getBestValidOrder(Identifier itemId, int minVolume) {
-        List<OrderListing> bucket = listingsByItem.get(itemId.toString());
+        return getBestValidOrderByKey(itemId.toString(), minVolume);
+    }
+
+    /** String-key overload supporting synthetic keys like "minecraft:enchanted_book[mending:1]". */
+    public Optional<OrderListing> getBestValidOrderByKey(String cacheKey, int minVolume) {
+        List<OrderListing> bucket = listingsByItem.get(cacheKey);
         if (bucket == null || bucket.isEmpty()) {
             return Optional.empty();
         }
@@ -131,7 +136,11 @@ public final class ItemPriceCache {
 
     /** Returns the highest observed order regardless of quantity (for fallback diagnostics). */
     public Optional<OrderListing> getHighestAnyVolume(Identifier itemId) {
-        List<OrderListing> bucket = listingsByItem.get(itemId.toString());
+        return getHighestAnyVolumeByKey(itemId.toString());
+    }
+
+    public Optional<OrderListing> getHighestAnyVolumeByKey(String cacheKey) {
+        List<OrderListing> bucket = listingsByItem.get(cacheKey);
         if (bucket == null || bucket.isEmpty()) {
             return Optional.empty();
         }
@@ -140,7 +149,11 @@ public final class ItemPriceCache {
 
     /** Counts how many higher-priced orders were skipped because remainingAmount < minVolume. */
     public int countSkippedAbove(Identifier itemId, int minVolume, double selectedPrice) {
-        List<OrderListing> bucket = listingsByItem.get(itemId.toString());
+        return countSkippedAboveByKey(itemId.toString(), minVolume, selectedPrice);
+    }
+
+    public int countSkippedAboveByKey(String cacheKey, int minVolume, double selectedPrice) {
+        List<OrderListing> bucket = listingsByItem.get(cacheKey);
         if (bucket == null || bucket.isEmpty()) {
             return 0;
         }
@@ -151,14 +164,18 @@ public final class ItemPriceCache {
 
     /** Returns the cached ingredient unit cost based on config preference. */
     public Optional<Double> getIngredientUnitCost(Identifier itemId) {
+        return getIngredientUnitCostByKey(itemId.toString());
+    }
+
+    public Optional<Double> getIngredientUnitCostByKey(String cacheKey) {
         if (config.strictVolumeForIngredients) {
-            return getBestValidOrder(itemId, config.minOrderVolume).map(OrderListing::pricePerItem);
+            return getBestValidOrderByKey(cacheKey, config.minOrderVolume).map(OrderListing::pricePerItem);
         }
-        Optional<OrderListing> valid = getBestValidOrder(itemId, config.minOrderVolume);
+        Optional<OrderListing> valid = getBestValidOrderByKey(cacheKey, config.minOrderVolume);
         if (valid.isPresent()) {
             return valid.map(OrderListing::pricePerItem);
         }
-        return getHighestAnyVolume(itemId).map(OrderListing::pricePerItem);
+        return getHighestAnyVolumeByKey(cacheKey).map(OrderListing::pricePerItem);
     }
 
     public List<OrderListing> getAllListings(Identifier itemId) {

@@ -92,11 +92,10 @@ public final class RecipeCostResolver {
                         .mapToDouble(IngredientLine::subtotal)
                         .sum();
 
-                // Select up to 2 main crafting ingredients (highest cost contribution, then count)
+                // Include ALL crafting ingredients, sorted by highest cost contribution then count
                 List<IngredientLine> mainTwo = allIngredients.stream()
                         .sorted(Comparator.comparingDouble(IngredientLine::subtotal).reversed()
                                 .thenComparing(Comparator.comparingInt(IngredientLine::count).reversed()))
-                        .limit(2)
                         .toList();
 
                 double validPayout = validOrder.pricePerItem() * outputCount;
