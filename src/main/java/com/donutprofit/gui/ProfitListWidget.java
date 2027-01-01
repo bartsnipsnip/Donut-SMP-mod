@@ -12,7 +12,7 @@ import net.minecraft.text.Text;
 import java.util.List;
 
 public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<ProfitListWidget.Row> {
-    private static final int ROW_HEIGHT = 28;
+    private static final int ROW_HEIGHT = 32;
     private final int leftX;
 
     public ProfitListWidget(MinecraftClient client, int width, int height, int y, int leftX) {
@@ -87,31 +87,48 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
                 context.fill(baseLeft, y + entryHeight - 3, baseLeft + entryWidth, y + entryHeight - 2, 0x88F97316);
             }
 
-            int textY = y + 8;
+            int textY = y + 10;
 
-            context.drawItem(entry.outputStack(), baseLeft + 6, y + 5);
+            // 1. Output item icon + name + craft count
+            context.drawItem(entry.outputStack(), baseLeft + 6, y + 6);
             String label = entry.outputStack().getName().getString();
             if (entry.outputCount() > 1) {
                 label += " x" + entry.outputCount();
             }
-            if (tr.getWidth(label) > 130) {
-                label = tr.trimToWidth(label, 124) + "...";
+            if (tr.getWidth(label) > 112) {
+                label = tr.trimToWidth(label, 106) + "...";
             }
             context.drawTextWithShadow(tr, label, baseLeft + 26, textY, 0xFFF1F5F9);
 
-            int ingX = baseLeft + 166;
-            List<IngredientLine> main = entry.mainIngredients();
-            for (int i = 0; i < Math.min(2, main.size()); i++) {
-                IngredientLine ing = main.get(i);
-                int slotX = ingX + i * 88;
-                context.drawItem(ing.stack(), slotX, y + 5);
-                String qtyText = "x" + ing.count();
-                context.drawTextWithShadow(tr, qtyText, slotX + 20, textY, 0xFFCBD5E1);
+            // 2. ALL crafting ingredients (no limit — dynamically spaced to fit up to 9 distinct items)
+            int ingX = baseLeft + 146;
+            List<IngredientLine> ingredients = entry.allIngredients();
+            int totalIng = ingredients.size();
+            boolean compactLabels = totalIng > 5;
+            int slotStep = compactLabels
+                    ? Math.max(24, 236 / Math.max(1, totalIng))
+                    : 44;
+
+            for (int i = 0; i < totalIng; i++) {
+                IngredientLine ing = ingredients.get(i);
+                int slotX = ingX + i * slotStep;
+                if (compactLabels) {
+                    context.drawItem(ing.stack(), slotX, y + 2);
+                    String qtyText = String.valueOf(ing.count());
+                    int tx = slotX + Math.max(0, (16 - tr.getWidth(qtyText)) / 2);
+                    context.drawTextWithShadow(tr, qtyText, tx, y + 19, 0xFFCBD5E1);
+                } else {
+                    context.drawItem(ing.stack(), slotX, y + 6);
+                    String qtyText = "x" + ing.count();
+                    context.drawTextWithShadow(tr, qtyText, slotX + 18, textY, 0xFFCBD5E1);
+                }
             }
 
+            // 3. Total craft cost
             String costText = NumberFormatUtil.formatMoneyCompact(entry.totalCraftCost());
-            context.drawTextWithShadow(tr, costText, baseLeft + 356, textY, 0xFFE2E8F0);
+            context.drawTextWithShadow(tr, costText, baseLeft + 394, textY, 0xFFE2E8F0);
 
+            // 4. Valid order payout price (+ amber fallback marker if a <1,000 order was skipped)
             String payoutText = NumberFormatUtil.formatMoneyCompact(entry.validOrderPayout());
             if (entry.usedFallback()) {
                 payoutText += " *";
@@ -119,15 +136,16 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             context.drawTextWithShadow(
                     tr,
                     payoutText,
-                    baseLeft + 444,
+                    baseLeft + 476,
                     textY,
                     entry.usedFallback() ? 0xFFFCD34D : 0xFF93C5FD
             );
 
+            // 5. Net profit (explicit +/- sign + semantic color)
             double profit = entry.netProfit();
             String profitText = NumberFormatUtil.formatSignedCompact(profit);
             int profitColor = profit > 0 ? 0xFF4ADE80 : (profit < 0 ? 0xFFF87171 : 0xFF94A3B8);
-            context.drawTextWithShadow(tr, profitText, baseLeft + 558, textY, profitColor);
+            context.drawTextWithShadow(tr, profitText, baseLeft + 564, textY, profitColor);
         }
 
         @Override
