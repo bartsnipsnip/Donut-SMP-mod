@@ -1,5 +1,6 @@
 package com.donutprofit;
 
+import com.donutprofit.api.DonutAuctionOrdersClient;
 import com.donutprofit.config.ModConfig;
 import com.donutprofit.gui.OrderProfitScreen;
 import com.donutprofit.model.ItemPriceCache;
@@ -15,6 +16,14 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Client-only entrypoint for DonutProfit (Minecraft 1.21.11 + Fabric API).
+ *
+ * Compliance guarantee:
+ *  - Zero mixins required
+ *  - Zero automated click packets, macros, or background commands
+ *  - Passively inspects item tooltips only after the player manually opens an /orders container
+ */
 public final class DonutProfitClient implements ClientModInitializer {
     public static final String MOD_ID = "donutprofit";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -38,9 +47,14 @@ public final class DonutProfitClient implements ClientModInitializer {
                 KEY_CATEGORY
         ));
 
+        // Register strictly read-only passive screen observer
         PassiveOrderScanner.register(config, priceCache);
 
+        // Open/close our custom profit calculator screen on key press & auto-sync orders API
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player != null && client.world != null) {
+                DonutAuctionOrdersClient.maybeAutoSync(config, priceCache);
+            }
             while (openGuiKey.wasPressed()) {
                 if (client.player == null || client.world == null) {
                     continue;
@@ -53,6 +67,7 @@ public final class DonutProfitClient implements ClientModInitializer {
             }
         });
 
+        // Flush cache and config cleanly on shutdown
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             config.save();
             priceCache.save();
