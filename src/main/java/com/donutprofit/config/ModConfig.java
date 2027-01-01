@@ -10,6 +10,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class ModConfig {
@@ -51,6 +52,29 @@ public final class ModConfig {
     /** Minutes between automatic background donut.auction /orders refreshes. */
     public int donutAuctionRefreshMinutes = 5;
 
+    /** Item IDs saved to the Favorites tab (persisted in donutprofit.json). */
+    public List<String> favoriteItemIds = new ArrayList<>();
+
+    public boolean isFavorite(String itemId) {
+        return favoriteItemIds != null && favoriteItemIds.contains(itemId);
+    }
+
+    public boolean toggleFavorite(String itemId) {
+        if (favoriteItemIds == null) {
+            favoriteItemIds = new ArrayList<>();
+        }
+        boolean added;
+        if (favoriteItemIds.contains(itemId)) {
+            favoriteItemIds.remove(itemId);
+            added = false;
+        } else {
+            favoriteItemIds.add(itemId);
+            added = true;
+        }
+        save();
+        return added;
+    }
+
     public static ModConfig load() {
         if (Files.exists(CONFIG_PATH)) {
             try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
@@ -58,6 +82,9 @@ public final class ModConfig {
                 if (loaded != null) {
                     if (loaded.minOrderVolume < 1) {
                         loaded.minOrderVolume = 1000;
+                    }
+                    if (loaded.favoriteItemIds == null) {
+                        loaded.favoriteItemIds = new ArrayList<>();
                     }
                     return loaded;
                 }
