@@ -1,5 +1,6 @@
 package com.donutprofit.gui;
 
+import com.donutprofit.api.DonutAuctionOrdersClient;
 import com.donutprofit.config.ModConfig;
 import com.donutprofit.model.ItemPriceCache;
 import com.donutprofit.model.ProfitEntry;
@@ -22,6 +23,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+/**
+ * Keybind-opened GUI screen displaying DonutSMP /orders crafting profit calculations.
+ *
+ * Tabs:
+ *   1. Crafting Profit - Alphabetical catalog of craftable items with valid 1,000+ orders
+ *   2. Top Profit      - Sorted by highest net profit first (descending)
+ */
 public final class OrderProfitScreen extends Screen {
     public enum Tab {
         CRAFTING_PROFIT,
@@ -47,6 +55,7 @@ public final class OrderProfitScreen extends Screen {
     private ButtonWidget craftingTabBtn;
     private ButtonWidget topTabBtn;
     private ButtonWidget profitableOnlyBtn;
+    private ButtonWidget syncOrdersBtn;
     private TextFieldWidget searchField;
     private ProfitListWidget listWidget;
 
@@ -63,6 +72,7 @@ public final class OrderProfitScreen extends Screen {
         int panelWidth = Math.min(this.width - 28, 668);
         int left = centerX - panelWidth / 2;
 
+        // Tab Row
         craftingTabBtn = ButtonWidget.builder(Text.literal("Crafting Profit"), btn -> {
             activeTab = Tab.CRAFTING_PROFIT;
             updateTabStates();
@@ -82,11 +92,12 @@ public final class OrderProfitScreen extends Screen {
             rebuildList();
         }).dimensions(left + panelWidth - 140, 36, 134, 20).build();
 
+        // Search input
         searchField = new TextFieldWidget(
                 this.textRenderer,
                 left + 6,
                 61,
-                panelWidth - 118,
+                panelWidth - 208,
                 18,
                 Text.translatable("screen.donutprofit.search")
         );
@@ -97,11 +108,16 @@ public final class OrderProfitScreen extends Screen {
             rebuildList();
         });
 
+        syncOrdersBtn = ButtonWidget.builder(Text.literal("Sync Orders"), btn -> {
+            DonutAuctionOrdersClient.syncAsync(config, cache, true);
+        }).dimensions(left + panelWidth - 196, 60, 86, 20).build();
+
         ButtonWidget clearCacheBtn = ButtonWidget.builder(Text.literal("Clear Cache"), btn -> {
             cache.clear();
             refreshEntries(true);
         }).dimensions(left + panelWidth - 106, 60, 100, 20).build();
 
+        // Scrollable Profit List
         int listTop = 102;
         int listBottom = this.height - 28;
         listWidget = new ProfitListWidget(
@@ -116,6 +132,7 @@ public final class OrderProfitScreen extends Screen {
         this.addDrawableChild(topTabBtn);
         this.addDrawableChild(profitableOnlyBtn);
         this.addDrawableChild(searchField);
+        this.addDrawableChild(syncOrdersBtn);
         this.addDrawableChild(clearCacheBtn);
         this.addDrawableChild(listWidget);
 
@@ -155,6 +172,7 @@ public final class OrderProfitScreen extends Screen {
         }
 
         if (activeTab == Tab.TOP_PROFIT) {
+            // Highest net profit first, tie-broken by ROI percentage
             filtered.sort(Comparator.comparingDouble(ProfitEntry::netProfit).reversed()
                     .thenComparing(Comparator.comparingDouble(ProfitEntry::roiPercent).reversed()));
         } else {
@@ -183,6 +201,7 @@ public final class OrderProfitScreen extends Screen {
     }
 
     private void drawDoubleBorder(DrawContext context, int x1, int y1, int x2, int y2) {
+        // Outer yellow outline + inner orange outline
         drawRectBorder(context, x1, y1, x2 - x1, y2 - y1, YELLOW_OUTLINE);
         drawRectBorder(context, x1 + 1, y1 + 1, (x2 - x1) - 2, (y2 - y1) - 2, ORANGE_OUTLINE);
     }
@@ -216,17 +235,22 @@ public final class OrderProfitScreen extends Screen {
         int top = 6;
         int bottom = this.height - 8;
 
+        // Outer window panel with yellow & orange double outlines
         context.fill(left, top, left + panelWidth, bottom, PANEL_BG);
         drawDoubleBorder(context, left, top, left + panelWidth, bottom);
+
+        // Header divider line in orange/yellow
         context.fill(left + 2, 31, left + panelWidth - 2, 32, ORANGE_OUTLINE);
 
         super.render(context, mouseX, mouseY, delta);
 
+        // BartSnipSnip player head framed in yellow/orange next to the top title
         int headX = left + 8;
         int headY = 11;
         drawDoubleBorder(context, headX - 2, headY - 2, headX + 18, headY + 18);
         PlayerSkinDrawer.draw(context, getOwnerSkinTextures(), headX, headY, 16);
 
+        // Mod title next to BartSnipSnip head
         context.drawTextWithShadow(
                 this.textRenderer,
                 this.title,
@@ -235,10 +259,17 @@ public final class OrderProfitScreen extends Screen {
                 0xFFFEF08A
         );
 
+        if (syncOrdersBtn != null) {
+            boolean syncing = DonutAuctionOrdersClient.isSyncing();
+            syncOrdersBtn.active = !syncing;
+            syncOrdersBtn.setMessage(Text.literal(syncing ? "Syncing..." : "Sync Orders"));
+        }
+
         String meta = String.format(
-                "Min Order: %s+  |  Cached: %d items",
+                "Min Order: %s+  |  Cached: %d  |  %s",
                 NumberFormatUtil.formatInt(config.minOrderVolume),
-                cache.getCachedItemCount()
+                cache.getCachedItemCount(),
+                DonutAuctionOrdersClient.getStatusText()
         );
         context.drawTextWithShadow(
                 this.textRenderer,
@@ -248,6 +279,7 @@ public final class OrderProfitScreen extends Screen {
                 0xFFFDBA74
         );
 
+        // Column headers above list with orange border
         int headerY = 88;
         context.fill(left + 6, headerY - 3, left + panelWidth - 6, headerY + 12, 0xEE140F0A);
         drawRectBorder(context, left + 6, headerY - 3, panelWidth - 12, 15, ORANGE_OUTLINE);
@@ -257,10 +289,13 @@ public final class OrderProfitScreen extends Screen {
         context.drawTextWithShadow(this.textRenderer, "Order Payout", left + 444, headerY, 0xFFFDE047);
         context.drawTextWithShadow(this.textRenderer, "Net Profit", left + 558, headerY, 0xFFFDE047);
 
+        // Empty state helper
         if (listWidget.isEmpty()) {
-            String msg = cache.getCachedItemCount() == 0
-                    ? "No cached orders yet. Manually open DonutSMP /orders to capture prices passively."
-                    : "No craftable items match your filter and 1,000+ minimum order volume.";
+            String msg = DonutAuctionOrdersClient.isSyncing()
+                    ? "Syncing live /orders prices from donut.auction (AH ignored)..."
+                    : (cache.getCachedItemCount() == 0
+                        ? "No cached orders yet. Click Sync Orders or open DonutSMP /orders."
+                        : "No craftable items match your filter and 1,000+ minimum order volume.");
             context.drawCenteredTextWithShadow(
                     this.textRenderer,
                     msg,
@@ -270,6 +305,7 @@ public final class OrderProfitScreen extends Screen {
             );
         }
 
+        // Hover tooltip with full recipe & skipped <1,000 order breakdown
         ProfitEntry hovered = listWidget.getHoveredEntry(mouseX, mouseY);
         if (hovered != null) {
             List<Text> tooltip = new ArrayList<>();
@@ -291,7 +327,8 @@ public final class OrderProfitScreen extends Screen {
             context.drawTooltip(this.textRenderer, tooltip, mouseX, mouseY);
         }
 
-        String footer = "Passive read-only cache (no packets, macros, or background commands) · Press ESC or keybind to close";
+        // Bottom compliance note
+        String footer = "Orders-only via donut.auction + passive /orders cache (no AH, no macros, no packets) · ESC or keybind to close";
         context.drawCenteredTextWithShadow(this.textRenderer, footer, this.width / 2, this.height - 20, 0xFFFDBA74);
     }
 
