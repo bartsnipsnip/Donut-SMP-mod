@@ -88,6 +88,33 @@ public final class ItemPriceCache {
     }
 
     /**
+     * Replaces all cached listings originating from a given source label (e.g. "donut.auction /orders")
+     * while preserving listings captured from other sources (like the passive Orders GUI scanner).
+     */
+    public synchronized void replaceOrdersBySource(String sourceLabel, List<OrderListing> observed) {
+        listingsByItem.entrySet().removeIf(entry -> {
+            entry.getValue().removeIf(listing -> sourceLabel.equals(listing.sourceLabel()));
+            return entry.getValue().isEmpty();
+        });
+
+        for (OrderListing incoming : observed) {
+            List<OrderListing> bucket = listingsByItem.computeIfAbsent(
+                    incoming.itemId(), k -> new ArrayList<>()
+            );
+            String fp = incoming.fingerprint();
+            bucket.removeIf(existing -> existing.fingerprint().equals(fp));
+            bucket.add(incoming);
+            bucket.sort(Comparator.comparingDouble(OrderListing::pricePerItem).reversed());
+            if (bucket.size() > MAX_LISTINGS_PER_ITEM) {
+                bucket.subList(MAX_LISTINGS_PER_ITEM, bucket.size()).clear();
+            }
+        }
+
+        version++;
+        save();
+    }
+
+    /**
      * Returns the highest-paying buy order requesting at least minVolume items.
      * Any higher-priced order with fewer than minVolume items is automatically skipped
      * in favor of the next highest valid order.
