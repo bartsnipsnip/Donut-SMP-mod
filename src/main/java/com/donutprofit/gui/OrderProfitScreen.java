@@ -15,6 +15,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
+import org.joml.Matrix3x2fStack;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ public final class OrderProfitScreen extends Screen {
     private ButtonWidget topTabBtn;
     private ButtonWidget profitableOnlyBtn;
     private ButtonWidget syncOrdersBtn;
+    private ButtonWidget clearCacheBtn;
     private TextFieldWidget searchField;
     private ProfitListWidget listWidget;
 
@@ -72,31 +74,31 @@ public final class OrderProfitScreen extends Screen {
         int panelWidth = Math.min(this.width - 28, 668);
         int left = centerX - panelWidth / 2;
 
-        // Tab Row
+        // Tab Row (shifted down for taller hero header)
         craftingTabBtn = ButtonWidget.builder(Text.literal("Crafting Profit"), btn -> {
             activeTab = Tab.CRAFTING_PROFIT;
             updateTabStates();
             rebuildList();
-        }).dimensions(left + 6, 36, 128, 20).build();
+        }).dimensions(left + 6, 54, 128, 20).build();
 
         topTabBtn = ButtonWidget.builder(Text.literal("Top Profit"), btn -> {
             activeTab = Tab.TOP_PROFIT;
             updateTabStates();
             rebuildList();
-        }).dimensions(left + 138, 36, 128, 20).build();
+        }).dimensions(left + 138, 54, 128, 20).build();
 
         profitableOnlyBtn = ButtonWidget.builder(getProfitableLabel(), btn -> {
             config.profitableOnly = !config.profitableOnly;
             config.save();
             btn.setMessage(getProfitableLabel());
             rebuildList();
-        }).dimensions(left + panelWidth - 140, 36, 134, 20).build();
+        }).dimensions(left + panelWidth - 140, 54, 134, 20).build();
 
         // Search input
         searchField = new TextFieldWidget(
                 this.textRenderer,
                 left + 6,
-                61,
+                79,
                 panelWidth - 208,
                 18,
                 Text.translatable("screen.donutprofit.search")
@@ -110,15 +112,15 @@ public final class OrderProfitScreen extends Screen {
 
         syncOrdersBtn = ButtonWidget.builder(Text.literal("Sync Orders"), btn -> {
             DonutAuctionOrdersClient.syncAsync(config, cache, true);
-        }).dimensions(left + panelWidth - 196, 60, 86, 20).build();
+        }).dimensions(left + panelWidth - 196, 78, 86, 20).build();
 
-        ButtonWidget clearCacheBtn = ButtonWidget.builder(Text.literal("Clear Cache"), btn -> {
+        clearCacheBtn = ButtonWidget.builder(Text.literal("Clear Cache"), btn -> {
             cache.clear();
             refreshEntries(true);
-        }).dimensions(left + panelWidth - 106, 60, 100, 20).build();
+        }).dimensions(left + panelWidth - 106, 78, 100, 20).build();
 
         // Scrollable Profit List
-        int listTop = 102;
+        int listTop = 120;
         int listBottom = this.height - 28;
         listWidget = new ProfitListWidget(
                 this.client,
@@ -222,6 +224,55 @@ public final class OrderProfitScreen extends Screen {
         return this.client.getSkinProvider().supplySkinTextures(cachedOwnerProfile, false).get();
     }
 
+    private void renderStyledButton(DrawContext context, ButtonWidget button, boolean selected, boolean positiveAccent) {
+        if (button == null) {
+            return;
+        }
+        int x = button.getX();
+        int y = button.getY();
+        int w = button.getWidth();
+        int h = button.getHeight();
+        boolean hovered = button.isHovered();
+
+        int bg;
+        int outerBorder;
+        int innerBorder;
+        int textColor;
+
+        if (!button.active && !selected) {
+            bg = 0xEE140F0A;
+            outerBorder = 0xFF78350F;
+            innerBorder = 0xFF451A03;
+            textColor = 0xFF9CA3AF;
+        } else if (selected) {
+            bg = hovered ? 0xEE4A3114 : 0xEE38240E;
+            outerBorder = YELLOW_OUTLINE;
+            innerBorder = ORANGE_OUTLINE;
+            textColor = positiveAccent ? 0xFF4ADE80 : 0xFFFEF08A;
+        } else if (hovered) {
+            bg = 0xEE3A2815;
+            outerBorder = 0xFFFEF08A;
+            innerBorder = YELLOW_OUTLINE;
+            textColor = 0xFFFFFFFF;
+        } else {
+            bg = 0xEE221A12;
+            outerBorder = ORANGE_OUTLINE;
+            innerBorder = 0xFF9A3412;
+            textColor = 0xFFFEF3C7;
+        }
+
+        context.fill(x, y, x + w, y + h, bg);
+        drawRectBorder(context, x, y, w, h, outerBorder);
+        drawRectBorder(context, x + 1, y + 1, w - 2, h - 2, innerBorder);
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                button.getMessage(),
+                x + w / 2,
+                y + (h - 8) / 2,
+                textColor
+        );
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (cache.getVersion() != lastCacheVersion) {
@@ -240,30 +291,47 @@ public final class OrderProfitScreen extends Screen {
         drawDoubleBorder(context, left, top, left + panelWidth, bottom);
 
         // Header divider line in orange/yellow
-        context.fill(left + 2, 31, left + panelWidth - 2, 32, ORANGE_OUTLINE);
+        context.fill(left + 2, 48, left + panelWidth - 2, 49, ORANGE_OUTLINE);
 
         super.render(context, mouseX, mouseY, delta);
 
-        // BartSnipSnip player head framed in yellow/orange next to the top title
-        int headX = left + 8;
-        int headY = 11;
-        drawDoubleBorder(context, headX - 2, headY - 2, headX + 18, headY + 18);
-        PlayerSkinDrawer.draw(context, getOwnerSkinTextures(), headX, headY, 16);
-
-        // Mod title next to BartSnipSnip head
-        context.drawTextWithShadow(
-                this.textRenderer,
-                this.title,
-                headX + 24,
-                15,
-                0xFFFEF08A
-        );
-
+        // Re-skin all vanilla buttons to match the dark yellow/orange GUI theme
         if (syncOrdersBtn != null) {
             boolean syncing = DonutAuctionOrdersClient.isSyncing();
             syncOrdersBtn.active = !syncing;
             syncOrdersBtn.setMessage(Text.literal(syncing ? "Syncing..." : "Sync Orders"));
         }
+        renderStyledButton(context, craftingTabBtn, activeTab == Tab.CRAFTING_PROFIT, false);
+        renderStyledButton(context, topTabBtn, activeTab == Tab.TOP_PROFIT, false);
+        renderStyledButton(context, profitableOnlyBtn, config.profitableOnly, true);
+        renderStyledButton(context, syncOrdersBtn, false, false);
+        renderStyledButton(context, clearCacheBtn, false, false);
+
+        // Matching orange/yellow outline around the search input box
+        if (searchField != null) {
+            drawRectBorder(
+                    context,
+                    searchField.getX() - 1,
+                    searchField.getY() - 1,
+                    searchField.getWidth() + 2,
+                    searchField.getHeight() + 2,
+                    searchField.isFocused() ? YELLOW_OUTLINE : ORANGE_OUTLINE
+            );
+        }
+
+        // Larger BartSnipSnip player head (32x32) framed in yellow/orange double outline
+        int headX = left + 10;
+        int headY = 11;
+        drawDoubleBorder(context, headX - 2, headY - 2, headX + 34, headY + 34);
+        PlayerSkinDrawer.draw(context, getOwnerSkinTextures(), headX, headY, 32);
+
+        // Larger scaled mod title (1.5x) next to BartSnipSnip head using 1.21.11 Matrix3x2fStack
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(headX + 42, 13);
+        matrices.scale(1.5f, 1.5f);
+        context.drawTextWithShadow(this.textRenderer, this.title, 0, 0, 0xFFFEF08A);
+        matrices.popMatrix();
 
         String meta = String.format(
                 "Min Order: %s+  |  Cached: %d  |  %s",
@@ -274,13 +342,13 @@ public final class OrderProfitScreen extends Screen {
         context.drawTextWithShadow(
                 this.textRenderer,
                 meta,
-                left + panelWidth - this.textRenderer.getWidth(meta) - 10,
-                15,
+                headX + 42,
+                32,
                 0xFFFDBA74
         );
 
         // Column headers above list with orange border
-        int headerY = 88;
+        int headerY = 106;
         context.fill(left + 6, headerY - 3, left + panelWidth - 6, headerY + 12, 0xEE140F0A);
         drawRectBorder(context, left + 6, headerY - 3, panelWidth - 12, 15, ORANGE_OUTLINE);
         context.drawTextWithShadow(this.textRenderer, "Item", left + 14, headerY, 0xFFFDE047);
