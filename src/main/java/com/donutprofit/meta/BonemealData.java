@@ -15,6 +15,40 @@ import java.util.Optional;
 
 public final class BonemealData {
     public static final String BONEMEAL_KEY = "minecraft:bone_meal";
+    public static final String BONE_KEY = "minecraft:bone";
+    public static final String BONE_BLOCK_KEY = "minecraft:bone_block";
+
+    /** Crafting source used to obtain Bone Meal: direct (1:1), Bones (1:3), or Bone Blocks (1:9). */
+    public enum Source {
+        BONE_MEAL("Bone Meal", "Bone Meal", BONEMEAL_KEY, 1.0, Items.BONE_MEAL),
+        BONE("Bones", "Bones (÷3)", BONE_KEY, 3.0, Items.BONE),
+        BONE_BLOCK("Bone Blocks", "Bone Blocks (÷9)", BONE_BLOCK_KEY, 9.0, Items.BONE_BLOCK);
+
+        private final String displayName;
+        private final String buttonLabel;
+        private final String cacheKey;
+        private final double yieldPerItem;
+        private final Item icon;
+
+        Source(String displayName, String buttonLabel, String cacheKey, double yieldPerItem, Item icon) {
+            this.displayName = displayName;
+            this.buttonLabel = buttonLabel;
+            this.cacheKey = cacheKey;
+            this.yieldPerItem = yieldPerItem;
+            this.icon = icon;
+        }
+
+        public String displayName() { return displayName; }
+        public String buttonLabel() { return buttonLabel; }
+        public String cacheKey() { return cacheKey; }
+        public double yieldPerItem() { return yieldPerItem; }
+        public Item icon() { return icon; }
+
+        public Source next() {
+            Source[] values = values();
+            return values[(ordinal() + 1) % values.length];
+        }
+    }
 
     private record BmDef(
             String category,
@@ -64,11 +98,25 @@ public final class BonemealData {
     private BonemealData() {}
 
     public static double getBoneMealPrice(ItemPriceCache cache) {
-        return cache.getIngredientUnitCostByKey(BONEMEAL_KEY).orElse(0.0);
+        return getEffectiveBoneMealPrice(cache, Source.BONE_MEAL);
+    }
+
+    public static double getRawSourcePrice(ItemPriceCache cache, Source source) {
+        return cache.getIngredientUnitCostByKey(source.cacheKey()).orElse(0.0);
+    }
+
+    public static double getEffectiveBoneMealPrice(ItemPriceCache cache, Source source) {
+        double raw = getRawSourcePrice(cache, source);
+        return raw > 0.0 ? raw / source.yieldPerItem() : 0.0;
     }
 
     public static List<MetaRow> compute(ModConfig config, ItemPriceCache cache) {
-        double boneMealPrice = getBoneMealPrice(cache);
+        return compute(config, cache, Source.BONE_MEAL);
+    }
+
+    public static List<MetaRow> compute(ModConfig config, ItemPriceCache cache, Source source) {
+        double rawSourcePrice = getRawSourcePrice(cache, source);
+        double boneMealPrice = rawSourcePrice > 0.0 ? rawSourcePrice / source.yieldPerItem() : 0.0;
         List<MetaRow> rows = new ArrayList<>();
 
         for (BmDef f : FARMS) {
@@ -85,7 +133,12 @@ public final class BonemealData {
             List<String> details = new ArrayList<>();
             details.add("Category: " + f.category);
             details.add("Avg Yield per Bone Meal: " + f.avgYieldPerBonemeal + "x " + f.outputItem.getName().getString());
-            details.add("Bone Meal Price: " + NumberFormatUtil.formatMoney(boneMealPrice));
+            details.add("Bone Meal Source: " + source.displayName()
+                    + (source.yieldPerItem() > 1.0 ? " (1 crafts into " + (int) source.yieldPerItem() + " Bone Meal)" : " (direct /orders)"));
+            if (source.yieldPerItem() > 1.0) {
+                details.add(source.displayName() + " Order Price: " + NumberFormatUtil.formatMoney(rawSourcePrice));
+            }
+            details.add("Effective Bone Meal Cost: " + NumberFormatUtil.formatMoney(boneMealPrice));
             details.add("Crop Price (each): " + NumberFormatUtil.formatMoney(cropPrice));
             details.add("Value per Bone Meal: " + NumberFormatUtil.formatMoney(payoutPerBm));
             details.add("Note: " + f.note);
@@ -93,7 +146,7 @@ public final class BonemealData {
                 details.add("Order Volume: " + NumberFormatUtil.formatInt(outOpt.get().remainingAmount()) + " req");
             }
             if (!hasAll) {
-                details.add("Missing live /orders price for Bone Meal or output.");
+                details.add("Missing live /orders price for " + source.displayName() + " or output.");
             }
 
             rows.add(new MetaRow(
@@ -101,7 +154,7 @@ public final class BonemealData {
                     f.category + " · " + f.avgYieldPerBonemeal + "x/BM",
                     "Crop: " + NumberFormatUtil.formatMoneyCompact(cropPrice),
                     new ItemStack(f.outputItem),
-                    new ItemStack(Items.BONE_MEAL),
+                    new ItemStack(source.icon()),
                     boneMealPrice,
                     payoutPerBm,
                     profitPerBm,
