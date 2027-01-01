@@ -255,6 +255,45 @@ public final class VillagerTradeData {
         return new TradeDef(prof, name, EMERALD_KEY, Items.EMERALD, emeraldsIn, null, 0, outputKey, outputIcon, outCount, mult, false, "Buy from villager");
     }
 
+    private record ResolvedCost(double unitCost, String source) {}
+
+    /**
+     * Resolves an ingredient's live /orders unit price.
+     * DonutSMP /orders often has zero active buy orders for plain minecraft:book, so books
+     * fall back to their live crafting cost (3x Paper + 1x Leather, using Sugar Cane if needed)
+     * or Bookshelf / 3. Emeralds fall back to Block of Emerald / 9 if ever missing.
+     */
+    private static Optional<ResolvedCost> resolveIngredientCost(ItemPriceCache cache, String key) {
+        Optional<Double> direct = cache.getIngredientUnitCostByKey(key);
+        if (direct.isPresent()) {
+            return Optional.of(new ResolvedCost(direct.get(), "direct /orders"));
+        }
+        if (BOOK_KEY.equals(key)) {
+            Optional<Double> paperOpt = cache.getIngredientUnitCostByKey("minecraft:paper");
+            String paperLabel = "Paper";
+            if (paperOpt.isEmpty()) {
+                paperOpt = cache.getIngredientUnitCostByKey("minecraft:sugar_cane");
+                paperLabel = "Sugar Cane";
+            }
+            Optional<Double> leatherOpt = cache.getIngredientUnitCostByKey("minecraft:leather");
+            if (paperOpt.isPresent() && leatherOpt.isPresent()) {
+                double craftedBook = (paperOpt.get() * 3.0) + leatherOpt.get();
+                return Optional.of(new ResolvedCost(craftedBook, "crafted: 3x " + paperLabel + " + 1x Leather"));
+            }
+            Optional<Double> bookshelfOpt = cache.getIngredientUnitCostByKey("minecraft:bookshelf");
+            if (bookshelfOpt.isPresent()) {
+                return Optional.of(new ResolvedCost(bookshelfOpt.get() / 3.0, "Bookshelf / 3"));
+            }
+        }
+        if (EMERALD_KEY.equals(key)) {
+            Optional<Double> blockOpt = cache.getIngredientUnitCostByKey("minecraft:emerald_block");
+            if (blockOpt.isPresent()) {
+                return Optional.of(new ResolvedCost(blockOpt.get() / 9.0, "Emerald Block / 9"));
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Exact Minecraft 1.20.2+ single zombie-villager cure discount (+125 reputation). */
     public static int applySingleCure(int baseCount, double priceMultiplier, boolean cured) {
         if (!cured) {
@@ -272,41 +311,58 @@ public final class VillagerTradeData {
                 continue;
             }
             int effCount = applySingleCure(t.baseInputCount, t.priceMultiplier, cured);
-            Optional<Double> inPriceOpt = cache.getIngredientUnitCostByKey(t.inputKey);
+            Optional<ResolvedCost> inPriceOpt = resolveIngredientCost(cache, t.inputKey);
             Optional<OrderListing> outOrderOpt = cache.getBestValidOrderByKey(t.outputKey, config.minOrderVolume);
             if (outOrderOpt.isEmpty()) {
                 outOrderOpt = cache.getHighestAnyVolumeByKey(t.outputKey);
             }
             double extraCost = 0.0;
             boolean hasExtra = true;
+            Optional<ResolvedCost> extraOpt = Optional.empty();
             if (t.extraKey != null && t.extraCount > 0) {
-                Optional<Double> extraOpt = cache.getIngredientUnitCostByKey(t.extraKey);
+                extraOpt = resolveIngredientCost(cache, t.extraKey);
                 if (extraOpt.isPresent()) {
-                    extraCost = extraOpt.get() * t.extraCount;
+                    extraCost = extraOpt.get().unitCost() * t.extraCount;
                 } else {
                     hasExtra = false;
                 }
             }
 
             boolean hasAll = inPriceOpt.isPresent() && outOrderOpt.isPresent() && hasExtra;
-            double cost = hasAll ? (inPriceOpt.get() * effCount) + extraCost : 0.0;
+            double cost = hasAll ? (inPriceOpt.get().unitCost() * effCount) + extraCost : 0.0;
             double payout = outOrderOpt.isPresent() ? outOrderOpt.get().pricePerItem() * t.outputCount : 0.0;
             double profit = hasAll ? payout - cost : 0.0;
 
+            String inputShort = EMERALD_KEY.equals(t.inputKey) ? "Em" : t.inputIcon.getName().getString();
+            String costShort = t.extraCount > 0
+                    ? effCount + " " + inputShort + " + " + t.extraCount + " Book"
+                    : effCount + "x " + t.inputIcon.getName().getString()
+                            + (cured && effCount < t.baseInputCount ? " (was " + t.baseInputCount + ")" : "");
+
             String costDesc = effCount + "x " + t.inputIcon.getName().getString()
                     + (cured && effCount < t.baseInputCount ? " (was " + t.baseInputCount + ")" : "")
-                    + (t.extraCount > 0 ? " + 1x Book" : "");
+                    + (t.extraCount > 0 ? " + " + t.extraCount + "x Book" : "");
 
             List<String> details = new ArrayList<>();
             details.add("Profession: " + t.profession);
             details.add("Cost: " + costDesc);
+            if (inPriceOpt.isPresent() && !"direct /orders".equals(inPriceOpt.get().source())) {
+                details.add("Input Cost Source: " + NumberFormatUtil.formatMoney(inPriceOpt.get().unitCost()) + " (" + inPriceOpt.get().source() + ")");
+            }
+            if (extraOpt.isPresent()) {
+                details.add("Book Cost: " + NumberFormatUtil.formatMoney(extraOpt.get().unitCost()) + " (" + extraOpt.get().source() + ")");
+            }
             details.add("Cure Status: " + (cured ? "Cured ONCE (1.20.2+ cap)" : "Uncured (base price)"));
             details.add("Price Multiplier: " + t.priceMultiplier + " (-" + (int) Math.floor(125.0 * t.priceMultiplier) + " off when cured)");
             if (t.note != null && !t.note.isBlank()) {
                 details.add("Note: " + t.note);
             }
             if (!hasAll) {
-                details.add("Missing live /orders price for input or output.");
+                List<String> missing = new ArrayList<>();
+                if (inPriceOpt.isEmpty()) missing.add(t.inputKey);
+                if (!hasExtra && t.extraKey != null) missing.add(t.extraKey);
+                if (outOrderOpt.isEmpty()) missing.add(t.outputKey);
+                details.add("Missing live /orders price: " + String.join(", ", missing));
             } else {
                 details.add("Order Volume: " + NumberFormatUtil.formatInt(outOrderOpt.get().remainingAmount()) + " req");
             }
@@ -314,7 +370,7 @@ public final class VillagerTradeData {
             rows.add(new MetaRow(
                     t.displayName,
                     t.profession + (t.isEnchantedBook ? " · Book" : ""),
-                    costDesc,
+                    costShort,
                     new ItemStack(t.outputIcon, Math.max(1, t.outputCount)),
                     new ItemStack(t.inputIcon),
                     cost,
