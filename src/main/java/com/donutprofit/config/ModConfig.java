@@ -42,6 +42,15 @@ public final class ModConfig {
      */
     public boolean strictVolumeForIngredients = false;
 
+    /**
+     * Fetch live /orders buy prices automatically from api.donut.auction (no AH prices used).
+     * Runs over HTTPS in the background — zero in-game commands or automation.
+     */
+    public boolean enableDonutAuctionOrdersSync = true;
+
+    /** Minutes between automatic background donut.auction /orders refreshes. */
+    public int donutAuctionRefreshMinutes = 5;
+
     public static ModConfig load() {
         if (Files.exists(CONFIG_PATH)) {
             try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
