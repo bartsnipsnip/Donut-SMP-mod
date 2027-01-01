@@ -28,9 +28,8 @@ import java.util.UUID;
  * Keybind-opened GUI screen displaying DonutSMP /orders crafting profit calculations.
  *
  * Tabs:
- *   1. Crafting   - Alphabetical catalog of craftable items with valid 1,000+ orders
- *   2. Top Profit - Sorted by highest net profit first (descending)
- *   3. Favorites  - Pinned recipes sorted by highest net profit first, keeping all prices
+ *   1. Crafting Profit - Alphabetical catalog of craftable items with valid 1,000+ orders
+ *   2. Top Profit      - Sorted by highest net profit first (descending)
  */
 public final class OrderProfitScreen extends Screen {
     public enum Tab {
@@ -457,7 +456,7 @@ public final class OrderProfitScreen extends Screen {
         }
 
         // Bottom compliance note (compact)
-        String footer = "Click item for big view · Orders-only · ESC to close";
+        String footer = "Orders-only (donut.auction + /orders) · No AH/macros · ESC to close";
         if (this.textRenderer.getWidth(footer) > panelWidth - 16) {
             footer = this.textRenderer.trimToWidth(footer, panelWidth - 22) + "...";
         }
