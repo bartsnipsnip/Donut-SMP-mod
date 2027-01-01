@@ -12,7 +12,7 @@ import net.minecraft.text.Text;
 import java.util.List;
 
 public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<ProfitListWidget.Row> {
-    private static final int ROW_HEIGHT = 32;
+    private static final int ROW_HEIGHT = 28;
     private final int leftX;
 
     public ProfitListWidget(MinecraftClient client, int width, int height, int y, int leftX) {
@@ -87,46 +87,53 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
                 context.fill(baseLeft, y + entryHeight - 3, baseLeft + entryWidth, y + entryHeight - 2, 0x88F97316);
             }
 
-            int textY = y + 10;
+            int textY = y + 9;
+
+            // Compute responsive column anchors matching OrderProfitScreen header
+            int profitX = baseLeft + entryWidth - 52;
+            int payoutX = profitX - 54;
+            int costX = payoutX - 52;
+            int ingX = baseLeft + 112;
+            int ingAreaWidth = Math.max(80, costX - ingX - 6);
 
             // 1. Output item icon + name + craft count
-            context.drawItem(entry.outputStack(), baseLeft + 6, y + 6);
+            context.drawItem(entry.outputStack(), baseLeft + 4, y + 5);
             String label = entry.outputStack().getName().getString();
             if (entry.outputCount() > 1) {
                 label += " x" + entry.outputCount();
             }
-            if (tr.getWidth(label) > 112) {
-                label = tr.trimToWidth(label, 106) + "...";
+            int maxLabelWidth = Math.max(40, (ingX - (baseLeft + 22)) - 4);
+            if (tr.getWidth(label) > maxLabelWidth) {
+                label = tr.trimToWidth(label, maxLabelWidth - 6) + "...";
             }
-            context.drawTextWithShadow(tr, label, baseLeft + 26, textY, 0xFFF1F5F9);
+            context.drawTextWithShadow(tr, label, baseLeft + 22, textY, 0xFFF1F5F9);
 
             // 2. ALL crafting ingredients (no limit — dynamically spaced to fit up to 9 distinct items)
-            int ingX = baseLeft + 146;
             List<IngredientLine> ingredients = entry.allIngredients();
             int totalIng = ingredients.size();
-            boolean compactLabels = totalIng > 5;
+            boolean compactLabels = totalIng > 4 || (totalIng * 38) > ingAreaWidth;
             int slotStep = compactLabels
-                    ? Math.max(24, 236 / Math.max(1, totalIng))
-                    : 44;
+                    ? Math.max(18, ingAreaWidth / Math.max(1, totalIng))
+                    : 38;
 
             for (int i = 0; i < totalIng; i++) {
                 IngredientLine ing = ingredients.get(i);
                 int slotX = ingX + i * slotStep;
                 if (compactLabels) {
-                    context.drawItem(ing.stack(), slotX, y + 2);
+                    context.drawItem(ing.stack(), slotX, y + 1);
                     String qtyText = String.valueOf(ing.count());
                     int tx = slotX + Math.max(0, (16 - tr.getWidth(qtyText)) / 2);
-                    context.drawTextWithShadow(tr, qtyText, tx, y + 19, 0xFFCBD5E1);
+                    context.drawTextWithShadow(tr, qtyText, tx, y + 17, 0xFFCBD5E1);
                 } else {
-                    context.drawItem(ing.stack(), slotX, y + 6);
+                    context.drawItem(ing.stack(), slotX, y + 5);
                     String qtyText = "x" + ing.count();
-                    context.drawTextWithShadow(tr, qtyText, slotX + 18, textY, 0xFFCBD5E1);
+                    context.drawTextWithShadow(tr, qtyText, slotX + 17, textY, 0xFFCBD5E1);
                 }
             }
 
             // 3. Total craft cost
             String costText = NumberFormatUtil.formatMoneyCompact(entry.totalCraftCost());
-            context.drawTextWithShadow(tr, costText, baseLeft + 394, textY, 0xFFE2E8F0);
+            context.drawTextWithShadow(tr, costText, costX, textY, 0xFFE2E8F0);
 
             // 4. Valid order payout price (+ amber fallback marker if a <1,000 order was skipped)
             String payoutText = NumberFormatUtil.formatMoneyCompact(entry.validOrderPayout());
@@ -136,7 +143,7 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             context.drawTextWithShadow(
                     tr,
                     payoutText,
-                    baseLeft + 476,
+                    payoutX,
                     textY,
                     entry.usedFallback() ? 0xFFFCD34D : 0xFF93C5FD
             );
@@ -145,7 +152,7 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             double profit = entry.netProfit();
             String profitText = NumberFormatUtil.formatSignedCompact(profit);
             int profitColor = profit > 0 ? 0xFF4ADE80 : (profit < 0 ? 0xFFF87171 : 0xFF94A3B8);
-            context.drawTextWithShadow(tr, profitText, baseLeft + 564, textY, profitColor);
+            context.drawTextWithShadow(tr, profitText, profitX, textY, profitColor);
         }
 
         @Override
