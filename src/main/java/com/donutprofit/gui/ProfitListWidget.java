@@ -9,11 +9,14 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.text.Text;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<ProfitListWidget.Row> {
     private static final int ROW_HEIGHT = 28;
     private final int leftX;
+    private Set<String> favoriteIds = Set.of();
 
     public ProfitListWidget(MinecraftClient client, int width, int height, int y, int leftX) {
         super(client, width, height, y, ROW_HEIGHT);
@@ -21,12 +24,27 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
         this.setX(leftX);
     }
 
+    public void setFavorites(List<String> ids) {
+        this.favoriteIds = ids == null ? Set.of() : new HashSet<>(ids);
+    }
+
     public void setEntries(List<ProfitEntry> entries) {
         this.clearEntries();
+        this.setSelected(null);
         for (int i = 0; i < entries.size(); i++) {
             this.addEntry(new Row(entries.get(i), i));
         }
         this.setScrollY(0);
+    }
+
+    /** Returns the clicked row entry once and clears selection so clicking opens the detail screen. */
+    public ProfitEntry consumeSelectedEntry() {
+        Row selected = this.getSelectedOrNull();
+        if (selected != null) {
+            this.setSelected(null);
+            return selected.entry;
+        }
+        return null;
     }
 
     public boolean isEmpty() {
@@ -96,9 +114,10 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             int ingX = baseLeft + 112;
             int ingAreaWidth = Math.max(80, costX - ingX - 6);
 
-            // 1. Output item icon + name + craft count
+            // 1. Output item icon + name + craft count (+ gold star if favorited)
+            boolean isFav = favoriteIds.contains(entry.outputId().toString());
             context.drawItem(entry.outputStack(), baseLeft + 4, y + 5);
-            String label = entry.outputStack().getName().getString();
+            String label = (isFav ? "★ " : "") + entry.outputStack().getName().getString();
             if (entry.outputCount() > 1) {
                 label += " x" + entry.outputCount();
             }
@@ -106,7 +125,7 @@ public final class ProfitListWidget extends AlwaysSelectedEntryListWidget<Profit
             if (tr.getWidth(label) > maxLabelWidth) {
                 label = tr.trimToWidth(label, maxLabelWidth - 6) + "...";
             }
-            context.drawTextWithShadow(tr, label, baseLeft + 22, textY, 0xFFF1F5F9);
+            context.drawTextWithShadow(tr, label, baseLeft + 22, textY, isFav ? 0xFFFDE047 : 0xFFF1F5F9);
 
             // 2. ALL crafting ingredients (no limit — dynamically spaced to fit up to 9 distinct items)
             List<IngredientLine> ingredients = entry.allIngredients();
