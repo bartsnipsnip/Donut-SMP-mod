@@ -47,6 +47,7 @@ public final class OrderProfitScreen extends Screen {
     private Tab activeTab = Tab.TOP_PROFIT;
     private boolean villagerCured = false;
     private boolean villagerBooksOnly = false;
+    private BonemealData.Source bonemealSource = BonemealData.Source.BONE_MEAL;
     private String searchQuery = "";
     private long lastCacheVersion = -1L;
 
@@ -67,6 +68,9 @@ public final class OrderProfitScreen extends Screen {
     // Villager toggle buttons
     private ButtonWidget curedToggleBtn;
     private ButtonWidget booksOnlyBtn;
+
+    // Bonemeal source cycle button
+    private ButtonWidget bonemealSourceBtn;
 
     // Shared controls
     private ButtonWidget profitableOnlyBtn;
@@ -101,7 +105,7 @@ public final class OrderProfitScreen extends Screen {
         metaBonemealBtn = ButtonWidget.builder(Text.literal("Bonemeal"), b -> switchMainTab(MetaTab.BONEMEAL))
                 .dimensions(left + 6 + (tabW + tabGap) * 3, 41, tabW, 16).build();
 
-        // Contextual Row (Crafter sub-tabs OR Villager Cured/Books switches)
+        // Contextual Row (Crafter sub-tabs OR Villager Cured/Books switches OR Bonemeal source)
         craftingTabBtn = ButtonWidget.builder(Text.literal("All"), btn -> {
             activeTab = Tab.CRAFTING_PROFIT;
             rebuildActiveList();
@@ -128,6 +132,12 @@ public final class OrderProfitScreen extends Screen {
             btn.setMessage(getBooksLabel());
             refreshData(true);
         }).dimensions(left + 101, 60, 86, 16).build();
+
+        bonemealSourceBtn = ButtonWidget.builder(getBonemealSourceLabel(), btn -> {
+            bonemealSource = bonemealSource.next();
+            btn.setMessage(getBonemealSourceLabel());
+            refreshData(true);
+        }).dimensions(left + 6, 60, 152, 16).build();
 
         profitableOnlyBtn = ButtonWidget.builder(getProfitableLabel(), btn -> {
             config.profitableOnly = !config.profitableOnly;
@@ -177,6 +187,7 @@ public final class OrderProfitScreen extends Screen {
         this.addDrawableChild(favoritesTabBtn);
         this.addDrawableChild(curedToggleBtn);
         this.addDrawableChild(booksOnlyBtn);
+        this.addDrawableChild(bonemealSourceBtn);
         this.addDrawableChild(profitableOnlyBtn);
 
         this.addDrawableChild(searchField);
@@ -198,6 +209,7 @@ public final class OrderProfitScreen extends Screen {
     private void updateVisibility() {
         boolean isCrafter = mainTab == MetaTab.CRAFTER;
         boolean isVillager = mainTab == MetaTab.VILLAGERS;
+        boolean isBonemeal = mainTab == MetaTab.BONEMEAL;
 
         craftingTabBtn.visible = isCrafter;
         topTabBtn.visible = isCrafter;
@@ -205,6 +217,8 @@ public final class OrderProfitScreen extends Screen {
 
         curedToggleBtn.visible = isVillager;
         booksOnlyBtn.visible = isVillager;
+
+        bonemealSourceBtn.visible = isBonemeal;
 
         listWidget.visible = isCrafter;
         metaListWidget.visible = !isCrafter;
@@ -227,6 +241,10 @@ public final class OrderProfitScreen extends Screen {
         return Text.literal(villagerBooksOnly ? "Books Only" : "All Trades");
     }
 
+    private Text getBonemealSourceLabel() {
+        return Text.literal("Source: " + bonemealSource.buttonLabel());
+    }
+
     private void refreshData(boolean force) {
         if (force || cache.getVersion() != lastCacheVersion) {
             lastCacheVersion = cache.getVersion();
@@ -236,7 +254,7 @@ public final class OrderProfitScreen extends Screen {
             } else if (mainTab == MetaTab.SMELTING) {
                 allMetaRows = SmeltingData.compute(config, cache);
             } else if (mainTab == MetaTab.BONEMEAL) {
-                allMetaRows = BonemealData.compute(config, cache);
+                allMetaRows = BonemealData.compute(config, cache, bonemealSource);
             }
         }
         rebuildActiveList();
@@ -362,6 +380,7 @@ public final class OrderProfitScreen extends Screen {
         renderStyledButton(context, favoritesTabBtn, activeTab == Tab.FAVORITES, false);
         renderStyledButton(context, curedToggleBtn, villagerCured, true);
         renderStyledButton(context, booksOnlyBtn, villagerBooksOnly, false);
+        renderStyledButton(context, bonemealSourceBtn, bonemealSource != BonemealData.Source.BONE_MEAL, true);
         renderStyledButton(context, profitableOnlyBtn, config.profitableOnly, true);
         renderStyledButton(context, syncOrdersBtn, false, false);
         renderStyledButton(context, clearCacheBtn, false, false);
@@ -442,7 +461,15 @@ public final class OrderProfitScreen extends Screen {
                 double charcoal = SmeltingData.getCharcoalPrice(cache);
                 yield "Charcoal " + NumberFormatUtil.formatMoney(charcoal) + " (÷8 = " + NumberFormatUtil.formatMoney(charcoal / 8.0) + "/item)";
             }
-            case BONEMEAL -> "Bone Meal: " + NumberFormatUtil.formatMoney(BonemealData.getBoneMealPrice(cache)) + " · Margin / BM";
+            case BONEMEAL -> {
+                double raw = BonemealData.getRawSourcePrice(cache, bonemealSource);
+                double eff = BonemealData.getEffectiveBoneMealPrice(cache, bonemealSource);
+                if (bonemealSource == BonemealData.Source.BONE_MEAL) {
+                    yield "Bone Meal: " + NumberFormatUtil.formatMoney(eff) + " · Margin / BM";
+                }
+                yield bonemealSource.displayName() + " " + NumberFormatUtil.formatMoney(raw)
+                        + " (÷" + (int) bonemealSource.yieldPerItem() + " = " + NumberFormatUtil.formatMoney(eff) + "/BM)";
+            }
         };
         if (this.textRenderer.getWidth(metaLine) > maxLeftW) {
             metaLine = this.textRenderer.trimToWidth(metaLine, maxLeftW - 6) + "...";
