@@ -284,10 +284,10 @@ public final class OrderProfitScreen extends Screen {
         context.fill(left + 6, headerY - 3, left + panelWidth - 6, headerY + 12, 0xEE140F0A);
         drawRectBorder(context, left + 6, headerY - 3, panelWidth - 12, 15, ORANGE_OUTLINE);
         context.drawTextWithShadow(this.textRenderer, "Item", left + 14, headerY, 0xFFFDE047);
-        context.drawTextWithShadow(this.textRenderer, "Main Ingredients (max 2)", left + 166, headerY, 0xFFFDE047);
-        context.drawTextWithShadow(this.textRenderer, "Craft Cost", left + 356, headerY, 0xFFFDE047);
-        context.drawTextWithShadow(this.textRenderer, "Order Payout", left + 444, headerY, 0xFFFDE047);
-        context.drawTextWithShadow(this.textRenderer, "Net Profit", left + 558, headerY, 0xFFFDE047);
+        context.drawTextWithShadow(this.textRenderer, "Ingredients (All)", left + 146, headerY, 0xFFFDE047);
+        context.drawTextWithShadow(this.textRenderer, "Craft Cost", left + 394, headerY, 0xFFFDE047);
+        context.drawTextWithShadow(this.textRenderer, "Order Payout", left + 476, headerY, 0xFFFDE047);
+        context.drawTextWithShadow(this.textRenderer, "Net Profit", left + 564, headerY, 0xFFFDE047);
 
         // Empty state helper
         if (listWidget.isEmpty()) {
@@ -316,6 +316,15 @@ public final class OrderProfitScreen extends Screen {
             tooltip.add(Text.literal("Net Profit: " + NumberFormatUtil.formatSignedMoney(hovered.netProfit())
                     + String.format(" (%.1f%%)", hovered.roiPercent()))
                     .withColor(hovered.netProfit() >= 0 ? 0x4ADE80 : 0xF87171));
+
+            if (!hovered.allIngredients().isEmpty()) {
+                tooltip.add(Text.literal("Ingredients (" + hovered.allIngredients().size() + "):").withColor(0xFDE047));
+                for (ProfitEntry.IngredientLine ing : hovered.allIngredients()) {
+                    tooltip.add(Text.literal(" - " + ing.count() + "x " + ing.stack().getName().getString()
+                            + " (" + NumberFormatUtil.formatMoney(ing.subtotal()) + ")")
+                            .withColor(0xE2E8F0));
+                }
+            }
 
             if (hovered.usedFallback() && hovered.skippedHighestOrder() != null) {
                 tooltip.add(Text.literal("Fallback: skipped " + hovered.skippedSmallOrders()
