@@ -14,5 +14,6 @@ public record MetaRow(
         double profit,
         boolean highlightPurple,
         boolean hasAllPrices,
-        List<String> detailLines
+        List<String> detailLines,
+        int maxRuns // how many times the buy order can be filled
 ) {}

@@ -378,7 +378,8 @@ public final class VillagerTradeData {
                     profit,
                     t.isEnchantedBook,
                     hasAll,
-                    details
+                    details,
+                    outOrderOpt.map(o -> o.remainingAmount() / Math.max(1, t.outputCount)).orElse(0)
             ));
         }
 

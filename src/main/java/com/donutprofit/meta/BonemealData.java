@@ -160,7 +160,8 @@ public final class BonemealData {
                     profitPerBm,
                     false,
                     hasAll,
-                    details
+                    details,
+                    outOpt.map(o -> (int) (o.remainingAmount() / f.avgYieldPerBonemeal)).orElse(0)
             ));
         }
 

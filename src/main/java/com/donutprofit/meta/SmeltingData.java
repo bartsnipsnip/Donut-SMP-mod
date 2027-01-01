@@ -132,7 +132,8 @@ public final class SmeltingData {
                     profit,
                     false,
                     hasAll,
-                    details
+                    details,
+                    outOpt.map(OrderListing::remainingAmount).orElse(0)
             ));
         }
 
