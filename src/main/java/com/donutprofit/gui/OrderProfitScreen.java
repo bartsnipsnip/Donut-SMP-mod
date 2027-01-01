@@ -372,11 +372,52 @@ public final class OrderProfitScreen extends Screen {
                     searchField.isFocused() ? YELLOW_OUTLINE : ORANGE_OUTLINE);
         }
 
-        // Dynamic Header Icon + Title per Tab
+        // Dynamic Header Icon + Title per Tab (top-left) + BartSnipSnip head & title (top-right)
         int iconX = left + 8;
         int iconY = 10;
         drawDoubleBorder(context, iconX - 2, iconY - 2, iconX + 26, iconY + 26);
         MetaIcons.drawTabIcon(context, mainTab, iconX, iconY);
+
+        int maxLeftW = Math.max(80, panelWidth - 48);
+        Matrix3x2fStack m = context.getMatrices();
+        if (panelWidth >= 290) {
+            String brandLine1 = "BartSnipSnip's";
+            String brandLine2 = "Ultimate Donut SMP Metas";
+            float s1 = 0.9f;
+            float s2 = 0.72f;
+            int w1 = Math.round(this.textRenderer.getWidth(brandLine1) * s1);
+            int w2 = Math.round(this.textRenderer.getWidth(brandLine2) * s2);
+            int brandTextW = Math.max(w1, w2);
+            int headSize = 20;
+            int badgeW = 4 + headSize + 5 + brandTextW + 6;
+            int badgeRight = left + panelWidth - 6;
+            int badgeLeft = badgeRight - badgeW;
+            int badgeTop = 8;
+            int badgeBottom = 36;
+
+            context.fill(badgeLeft, badgeTop, badgeRight, badgeBottom, 0xCC140F0A);
+            drawRectBorder(context, badgeLeft, badgeTop, badgeW, badgeBottom - badgeTop, ORANGE_OUTLINE);
+
+            int headX = badgeLeft + 4;
+            int headY = badgeTop + 4;
+            drawRectBorder(context, headX - 1, headY - 1, headSize + 2, headSize + 2, YELLOW_OUTLINE);
+            MetaIcons.drawBartSnipSnipHead(context, headX, headY, headSize);
+
+            int brandTextX = headX + headSize + 5;
+            m.pushMatrix();
+            m.translate(brandTextX, badgeTop + 5);
+            m.scale(s1, s1);
+            context.drawTextWithShadow(this.textRenderer, brandLine1, 0, 0, 0xFFFEF08A);
+            m.popMatrix();
+
+            m.pushMatrix();
+            m.translate(brandTextX, badgeTop + 17);
+            m.scale(s2, s2);
+            context.drawTextWithShadow(this.textRenderer, brandLine2, 0, 0, 0xFFFDBA74);
+            m.popMatrix();
+
+            maxLeftW = Math.max(60, badgeLeft - (iconX + 34) - 6);
+        }
 
         String headerTitle = switch (mainTab) {
             case CRAFTER -> "Crafter Calculator";
@@ -384,26 +425,27 @@ public final class OrderProfitScreen extends Screen {
             case SMELTING -> "Smelting";
             case BONEMEAL -> "Bonemeal Farms";
         };
-        float titleScale = panelWidth >= 420 ? 1.25f : 1.0f;
-        Matrix3x2fStack m = context.getMatrices();
+        float titleScale = maxLeftW >= 150 ? 1.15f : 0.95f;
         m.pushMatrix();
         m.translate(iconX + 34, 11);
         m.scale(titleScale, titleScale);
-        context.drawTextWithShadow(this.textRenderer, headerTitle, 0, 0, 0xFFFEF08A);
+        String drawnTitle = this.textRenderer.getWidth(headerTitle) * titleScale > maxLeftW
+                ? this.textRenderer.trimToWidth(headerTitle, (int) (maxLeftW / titleScale) - 6) + "..."
+                : headerTitle;
+        context.drawTextWithShadow(this.textRenderer, drawnTitle, 0, 0, 0xFFFEF08A);
         m.popMatrix();
 
         String metaLine = switch (mainTab) {
-            case CRAFTER -> "Ultimate Donut SMP Metas · Min " + NumberFormatUtil.formatInt(config.minOrderVolume) + "+ · " + DonutAuctionOrdersClient.getStatusText();
-            case VILLAGERS -> (villagerCured ? "1x Cured Discount ACTIVE (-6 / -25)" : "Uncured Base Prices") + " · " + cache.getCachedItemCount() + " cached";
+            case CRAFTER -> "Min " + NumberFormatUtil.formatInt(config.minOrderVolume) + "+ · " + DonutAuctionOrdersClient.getStatusText();
+            case VILLAGERS -> (villagerCured ? "1x Cured ACTIVE (-6 / -25)" : "Uncured Base Prices") + " · " + cache.getCachedItemCount() + " cached";
             case SMELTING -> {
                 double charcoal = SmeltingData.getCharcoalPrice(cache);
-                yield "Fuel: Charcoal " + NumberFormatUtil.formatMoney(charcoal) + " (÷8 = " + NumberFormatUtil.formatMoney(charcoal / 8.0) + "/item)";
+                yield "Charcoal " + NumberFormatUtil.formatMoney(charcoal) + " (÷8 = " + NumberFormatUtil.formatMoney(charcoal / 8.0) + "/item)";
             }
-            case BONEMEAL -> "Bone Meal Price: " + NumberFormatUtil.formatMoney(BonemealData.getBoneMealPrice(cache)) + " · Profit margin per BM";
+            case BONEMEAL -> "Bone Meal: " + NumberFormatUtil.formatMoney(BonemealData.getBoneMealPrice(cache)) + " · Margin / BM";
         };
-        int maxMetaW = Math.max(80, panelWidth - 48);
-        if (this.textRenderer.getWidth(metaLine) > maxMetaW) {
-            metaLine = this.textRenderer.trimToWidth(metaLine, maxMetaW - 6) + "...";
+        if (this.textRenderer.getWidth(metaLine) > maxLeftW) {
+            metaLine = this.textRenderer.trimToWidth(metaLine, maxLeftW - 6) + "...";
         }
         context.drawTextWithShadow(this.textRenderer, metaLine, iconX + 34, 26, 0xFFFDBA74);
 
